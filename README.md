@@ -1,10 +1,10 @@
-# Project Drishti: National Population Observability Portal
+# Project DARPAN: National Population Observability Portal
 
 A government-grade command center dashboard for population intelligence and deployment planning.
 
 ## Overview
 
-Project Drishti transforms Aadhaar data analysis into an interactive dashboard for:
+Project DARPAN transforms Aadhaar data analysis into an interactive dashboard for:
 - **Ghost Map**: Detecting invisible workforce zones
 - **Slum Predictor**: Identifying future urban crisis zones
 - **Worn Hand Index**: Mapping manual labor concentration
