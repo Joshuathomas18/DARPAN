@@ -11,6 +11,8 @@ from fpdf import FPDF
 import random
 from datetime import datetime
 import os
+import sys
+import subprocess
 
 # ==========================================
 # PAGE CONFIGURATION
@@ -818,31 +820,85 @@ st.markdown("""
 # ==========================================
 @st.cache_data
 def load_data():
-    """Load the dashboard master CSV"""
-    if os.path.exists("dashboard_master.csv"):
-        df = pd.read_csv("dashboard_master.csv")
-        if 'pincode' in df.columns:
-            df['pincode'] = df['pincode'].astype(str).str.split('.').str[0].str.strip()
-        df = df.fillna({
-            'state': 'Unknown',
-            'district': 'Unknown',
-            'Phantom_Index': 0,
-            'Slum_Risk_Score': 0,
-            'Labor_Intensity': 0,
-            'Exclusion_Risk': 0,
-            'Cluster_ID': 0,
-            'lat': 0,
-            'lon': 0
-        })
-        if 'Growth_Factor' not in df.columns:
-            df['Growth_Factor'] = 0
-        return df
+    """Load the dashboard master CSV, auto-generate if missing"""
+    # Try multiple possible paths
+    possible_paths = [
+        "dashboard_master.csv",
+        os.path.join(os.path.dirname(__file__), "dashboard_master.csv"),
+        os.path.join(os.getcwd(), "dashboard_master.csv")
+    ]
+    
+    csv_path = None
+    for path in possible_paths:
+        if os.path.exists(path):
+            csv_path = path
+            break
+    
+    # If CSV doesn't exist, try to auto-generate it
+    if not csv_path:
+        st.markdown("""
+        <div class="alert alert-info">
+            <div class="alert-content">
+                <div class="alert-title">Generating Data File</div>
+                <div class="alert-description">dashboard_master.csv not found. Attempting to generate it automatically...</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        # Try to run the data generation script
+        try:
+            import subprocess
+            script_path = os.path.join(os.path.dirname(__file__), "create_dashboard_master.py")
+            if os.path.exists(script_path):
+                result = subprocess.run(
+                    [sys.executable, script_path],
+                    capture_output=True,
+                    text=True,
+                    timeout=300  # 5 minute timeout
+                )
+                if result.returncode == 0 and os.path.exists("dashboard_master.csv"):
+                    csv_path = "dashboard_master.csv"
+                    st.success("✅ Successfully generated dashboard_master.csv!")
+                else:
+                    st.warning(f"⚠️ Generation script output: {result.stdout[-500:]}")
+            else:
+                # If script doesn't exist, check if we have source data to generate from
+                if os.path.exists("omni_analysis_results.csv") or os.path.exists("dashboard_ready_master.csv"):
+                    st.info("💡 Source data files found. Please run create_dashboard_master.py manually or ensure dashboard_master.csv is in the repository.")
+        except Exception as e:
+            st.warning(f"⚠️ Could not auto-generate CSV: {str(e)}")
+    
+    if csv_path:
+        try:
+            df = pd.read_csv(csv_path)
+            if 'pincode' in df.columns:
+                df['pincode'] = df['pincode'].astype(str).str.split('.').str[0].str.strip()
+            df = df.fillna({
+                'state': 'Unknown',
+                'district': 'Unknown',
+                'Phantom_Index': 0,
+                'Slum_Risk_Score': 0,
+                'Labor_Intensity': 0,
+                'Exclusion_Risk': 0,
+                'Cluster_ID': 0,
+                'lat': 0,
+                'lon': 0
+            })
+            if 'Growth_Factor' not in df.columns:
+                df['Growth_Factor'] = 0
+            return df
+        except Exception as e:
+            st.error(f"❌ Error loading CSV: {str(e)}")
+            return pd.DataFrame()
     else:
         st.markdown("""
         <div class="alert alert-destructive">
             <div class="alert-content">
                 <div class="alert-title">Data File Missing</div>
-                <div class="alert-description">dashboard_master.csv not found! Please run create_dashboard_master.py first.</div>
+                <div class="alert-description">
+                    dashboard_master.csv not found and could not be auto-generated.<br><br>
+                    <strong>Solution:</strong> Make sure dashboard_master.csv is included in your repository, or run create_dashboard_master.py locally and commit the file.
+                </div>
             </div>
         </div>
         """, unsafe_allow_html=True)
